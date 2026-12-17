@@ -23,6 +23,7 @@
   const queryInput = document.getElementById('query');
   const artistsInput = document.getElementById('artists-input');
   const genresInput = document.getElementById('genres-input');
+  const languageInput = document.getElementById('language-input');
   const descriptorInput = document.getElementById('descriptor-input');
   const descriptorPalette = document.getElementById('descriptor-palette');
   const selectedDescriptorsEl = document.getElementById('selected-descriptors');
@@ -33,6 +34,7 @@
   const activeFiltersEl = document.getElementById('active-filters');
   const statusEl = document.getElementById('status');
   const searchBtn = document.getElementById('search-btn');
+  const surpriseBtn = document.getElementById('surprise-btn');
 
   // -------------------------
   // Utilities
@@ -111,6 +113,7 @@
   function setLoading(isLoading) {
     state.loading = isLoading;
     searchBtn.disabled = isLoading;
+    if (surpriseBtn) surpriseBtn.disabled = isLoading;
     searchBtn.classList.toggle('is-loading', isLoading);
   }
 
@@ -467,12 +470,51 @@
   // -------------------------
   // Events
   // -------------------------
+  function pickRandom(list, count) {
+    const pool = list.slice();
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
+    }
+    return pool.slice(0, Math.max(0, Math.min(count, pool.length)));
+  }
+
+  function surpriseMe() {
+    const genres = [
+      'Pop', 'Rock', 'Indie', 'R&B', 'Hip-hop', 'Electronic', 'Jazz', 'Folk',
+      'Metal', 'Punk', 'Soul', 'Disco', 'House', 'Ambient', 'Synthpop', 'Alt rock'
+    ];
+    const vibes = [
+      'atmospheric', 'dreamy', 'energetic', 'dark', 'mellow', 'upbeat', 'moody',
+      'cinematic', 'groovy', 'chill', 'heavy', 'ethereal', 'funky', 'psychedelic',
+      'female vocalist', 'jazzy', 'acoustic'
+    ];
+
+    const pickedGenres = pickRandom(genres, 1 + Math.floor(Math.random() * 2)); // 1-2
+    const pickedVibes = pickRandom(vibes, 2);   // 2 descriptors
+
+    queryInput.value = pickedGenres.join(', ');
+    if (artistsInput) artistsInput.value = '';
+    if (genresInput) genresInput.value = '';
+    if (languageInput) languageInput.value = '';
+    state.descriptors = unique(pickedVibes);
+    renderDescriptors();
+    performSearch();
+  }
+
   function bindEvents() {
     // Form submit
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       performSearch();
     });
+
+    if (surpriseBtn) {
+      surpriseBtn.addEventListener('click', () => {
+        if (state.loading) return;
+        surpriseMe();
+      });
+    }
 
     // Example chips
     document.querySelectorAll('.example-chip[data-query]').forEach(chip => {
