@@ -707,7 +707,9 @@ code {
 /* Grid */
 .results-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* Cards stay at least 260px wide, so they never squash on small screens.
+     `min(100%, 260px)` lets a single card fill very narrow viewports. */
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
   gap: 24px;
   align-items: stretch;
 }
@@ -1024,4 +1026,209 @@ code {
 }
 .track-note--muted {
   color: #9A948E;
+}
+
+/* ===========================================
+   Responsive / mobile
+   =========================================== */
+
+/* Tablets: slightly tighter shell and two refine fields become roomier. */
+@media (max-width: 900px) {
+  .app {
+    padding: 28px 20px 40px;
+  }
+  .hero {
+    padding: 20px 0 26px;
+    max-width: 100%;
+  }
+  .tagline {
+    font-size: 18px;
+  }
+  .results-grid {
+    gap: 18px;
+  }
+}
+
+/* Phones: full-width search, stacked fields, larger touch targets. */
+@media (max-width: 680px) {
+  .app {
+    padding: 18px 16px 36px;
+  }
+  .glow-a,
+  .glow-b {
+    display: none;
+  }
+  .hero {
+    padding: 14px 0 22px;
+  }
+  .eyebrow {
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    margin-bottom: 14px;
+  }
+  .logo {
+    font-size: clamp(34px, 9vw, 46px);
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .logo-mark {
+    width: 46px;
+    height: 46px;
+    border-radius: 13px;
+    margin-right: 2px;
+  }
+  .logo-mark svg {
+    width: 24px;
+    height: 24px;
+  }
+  .tagline {
+    font-size: 16px;
+    line-height: 1.55;
+  }
+
+  .search-panel {
+    padding: 18px 16px;
+    border-radius: 16px;
+    margin-bottom: 28px;
+  }
+  .search-form {
+    gap: 16px;
+  }
+  .search-bar {
+    flex-direction: column;
+    gap: 12px;
+  }
+  .search-input-wrap {
+    width: 100%;
+  }
+  .search-icon {
+    left: 16px;
+  }
+  .search-input {
+    height: 58px;
+    min-height: 58px;
+    padding: 14px 16px 14px 48px;
+    font-size: 16px; /* 16px+ prevents iOS Safari from zooming on focus */
+    border-radius: 11px;
+  }
+  .btn-primary {
+    width: 100%;
+    min-width: 0;
+    min-height: 54px;
+    padding: 14px 20px;
+    font-size: 16px;
+  }
+
+  .examples {
+    gap: 8px;
+  }
+  .examples-label {
+    width: 100%;
+    margin: 0 0 2px;
+  }
+  .example-chip {
+    min-height: 38px;
+    padding: 8px 14px;
+    font-size: 13px;
+  }
+
+  .refine {
+    padding-top: 16px;
+  }
+  .refine-toggle {
+    width: 100%;
+    min-height: 44px;
+    font-size: 16px;
+  }
+  .refine-toggle-hint {
+    display: none;
+  }
+  .refine-body {
+    gap: 18px;
+    padding: 16px 0 4px;
+  }
+  .field-row,
+  .descriptor-palette,
+  .descriptor-input-row {
+    grid-template-columns: 1fr;
+  }
+  .field-row {
+    gap: 18px;
+  }
+  .field-input {
+    min-height: 48px;
+    font-size: 16px; /* avoid iOS zoom-on-focus */
+  }
+  .descriptor-chip {
+    min-height: 38px;
+    padding: 8px 14px;
+  }
+  .descriptor-text-input {
+    min-width: 120px;
+    font-size: 16px;
+  }
+
+  .results-header {
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .results-title {
+    font-size: clamp(26px, 7vw, 32px);
+  }
+  .results-subtitle {
+    font-size: 15px;
+  }
+  .results-meta {
+    padding-top: 0;
+    text-align: left;
+  }
+  .active-filters {
+    margin-bottom: 16px;
+  }
+  .status {
+    margin-bottom: 16px;
+  }
+
+  .results-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+    gap: 14px;
+  }
+  .artist-card {
+    border-radius: 14px;
+  }
+  .artist-body {
+    padding: 16px 16px 14px;
+  }
+  .artist-name {
+    font-size: 20px;
+  }
+  .artist-image-overlay {
+    opacity: 1; /* touch devices have no hover to reveal the action */
+    padding: 12px;
+  }
+  .track-play-btn,
+  .track-link {
+    min-height: 44px;
+  }
+}
+
+/* Very small phones: one card per row so artwork stays large. */
+@media (max-width: 420px) {
+  .results-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .artist-image-wrap {
+    aspect-ratio: 4 / 3;
+  }
+  .artist-name {
+    font-size: 22px;
+  }
+}
+
+/* Devices without hover (phones/tablets): keep card actions visible. */
+@media (hover: none) {
+  .artist-image-overlay {
+    opacity: 1;
+  }
 }
