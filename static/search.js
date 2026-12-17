@@ -398,9 +398,11 @@
         if (classified.kind === 'compound') {
           genres.push(classified.genre);
           // descriptor part is picked up by extractDescriptors.
+        } else if (classified.kind === 'genre') {
+          genres.push(candidate);
         } else if (classified.kind === 'descriptor') {
           // Vibe-only term: let descriptor extraction handle it; don't treat as an artist.
-          // (no genre push needed)
+          genres.push(candidate); // also use as search context
         } else {
           // language/country: handled by extractFilters; don't treat as an artist.
         }
@@ -667,14 +669,35 @@
 
     // 2) Genre/style-based search
     await Promise.all(seedGenres.map(async genre => {
-      const tracks = await deezerSearchTracks(genre, 8);
-      const tracks2 = await deezerSearchTracks(genre + ' music', 6);
+      const tracks = await deezerSearchTracks(genre, 10);
+      const tracks2 = await deezerSearchTracks(genre + ' music', 8);
       const artistIds = unique(tracks.concat(tracks2).map(t => t && t.artist && t.artist.id).filter(Boolean));
       await Promise.all(artistIds.map(async id => {
         const full = (await deezerArtist(id)) || { id: id };
         addCandidate(full, "Matches genre/style '" + genre + "'", 1.6);
       }));
     }));
+
+    // When multiple genres are given, also search for blended/crossover matches.
+    if (seedGenres.length > 1) {
+      const joined = seedGenres.join(' ');
+      const reversed = seedGenres.slice().reverse().join(' ');
+      const blendQueries = unique([
+        joined,
+        reversed,
+        joined + ' music',
+        reversed + ' music',
+        seedGenres.join(' fusion'),
+      ]);
+      await Promise.all(blendQueries.slice(0, 5).map(async q => {
+        const tracks = await deezerSearchTracks(q, 10);
+        const artistIds = unique(tracks.map(t => t && t.artist && t.artist.id).filter(Boolean));
+        await Promise.all(artistIds.map(async id => {
+          const full = (await deezerArtist(id)) || { id: id };
+          addCandidate(full, "Blends genres '" + seedGenres.join(' + ') + "'", 2.8, seedGenres.length);
+        }));
+      }));
+    }
 
     // 2b) Language/country-based search (e.g. "French", "Japanese", "Brazil")
     const locationTerms = unique(activeLanguages.concat(activeCountries));
@@ -774,6 +797,23 @@
       });
     }
 
+    // Boost artists that match multiple requested genres (intersection over union).
+    if (seedGenres.length > 1) {
+      const wanted = seedGenres.map(normalize);
+      candidates.forEach(entry => {
+        const reasons = entry.reasons || [];
+        const matched = wanted.filter(g => reasons.some(r => normalize(r).includes("matches genre/style '" + g + "'") || normalize(r).includes("blends genres")));
+        if (matched.length > 1) {
+          entry.score += matched.length * 2.5;
+          const reason = "Matches genres '" + matched.join(', ') + "'";
+          if (entry.reasons.indexOf(reason) === -1) entry.reasons.unshift(reason);
+        } else if (matched.length === 1 && seedGenres.length > 1) {
+          // slight penalty so single-genre-only results don't dominate multi-genre query
+          entry.score -= 0.4;
+        }
+      });
+    }
+
     // 4) Fallbacks
     if (!candidates.size) {
       const qn = normalize(query);
@@ -807,6 +847,14 @@
     let ranked = Array.from(candidates.values()).sort((a, b) =>
       (b.score - a.score) || ((b.artist.nb_fan || 0) - (a.artist.nb_fan || 0))
     );
+
+    // For multi-genre queries, prefer blended matches when we have enough.
+    if (seedGenres.length > 1) {
+      const blended = ranked.filter(entry => (entry.reasons || []).some(r => /Blends genres|Matches genres '/i.test(r)));
+      if (blended.length >= 6) {
+        ranked = blended.concat(ranked.filter(entry => blended.indexOf(entry) === -1));
+      }
+    }
 
     if (activeNorm.indexOf('female vocalist') !== -1) {
       const matched = ranked.filter(entry =>
