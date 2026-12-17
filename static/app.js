@@ -35,6 +35,7 @@
   const statusEl = document.getElementById('status');
   const searchBtn = document.getElementById('search-btn');
   const surpriseBtn = document.getElementById('surprise-btn');
+  const clearBtn = document.getElementById('clear-btn');
 
   // -------------------------
   // Utilities
@@ -114,6 +115,7 @@
     state.loading = isLoading;
     searchBtn.disabled = isLoading;
     if (surpriseBtn) surpriseBtn.disabled = isLoading;
+    if (clearBtn) clearBtn.disabled = isLoading;
     searchBtn.classList.toggle('is-loading', isLoading);
   }
 
@@ -502,6 +504,36 @@
     performSearch();
   }
 
+  function clearSearch() {
+    stopActivePreview();
+    queryInput.value = '';
+    if (artistsInput) artistsInput.value = '';
+    if (genresInput) genresInput.value = '';
+    if (languageInput) languageInput.value = '';
+    if (descriptorInput) descriptorInput.value = '';
+    state.descriptors = [];
+    renderDescriptors();
+    renderActiveFilters(null);
+    setStatus('', null);
+    resultsGrid.innerHTML = `
+      <div class="empty-state" id="empty-state">
+        <div class="empty-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 18V5l12-2v13"></path>
+            <circle cx="7" cy="18" r="2"></circle>
+            <circle cx="19" cy="16" r="2"></circle>
+          </svg>
+        </div>
+        <h3>Find your next favorite artist</h3>
+        <p>Enter a few artists you love, a genre, or describe the sound you're looking for. You can also mix in descriptors like <em>"heavier"</em> or <em>"female vocalist"</em> to shape the results.</p>
+      </div>
+    `;
+    resultsTitle.textContent = 'Find your next sound';
+    resultsSubtitle.textContent = 'Enter an artist, genre, or vibe and hit Find artists.';
+    resultsMeta.innerHTML = '';
+    queryInput.focus();
+  }
+
   function bindEvents() {
     // Form submit
     form.addEventListener('submit', (e) => {
@@ -513,6 +545,13 @@
       surpriseBtn.addEventListener('click', () => {
         if (state.loading) return;
         surpriseMe();
+      });
+    }
+
+    if (clearBtn) {
+      clearBtn.addEventListener('click', () => {
+        if (state.loading) return;
+        clearSearch();
       });
     }
 
