@@ -344,7 +344,7 @@
     if (LANGUAGE_HINTS[lc]) return { kind: 'language', value: lc };
     if (COUNTRY_HINTS[lc]) return { kind: 'country', value: lc };
 
-    // Multi-word vibe phrase like "Atmospheric Pop": split into descriptor + genre.
+    // Multi-word vibe phrase like "Atmospheric Pop" / "German folk" / "French pop".
     const words = lc.split(' ').filter(Boolean);
     if (words.length > 1) {
       const last = words[words.length - 1];
@@ -352,7 +352,7 @@
       if (KNOWN_GENRES.has(last) && (DESCRIPTOR_HINTS[first] || NON_ARTIST_TERMS.has(first) || LANGUAGE_HINTS[first] || COUNTRY_HINTS[first])) {
         return { kind: 'compound', genre: last, descriptor: first };
       }
-      if (KNOWN_GENRES.has(first) && (DESCRIPTOR_HINTS[last] || NON_ARTIST_TERMS.has(last))) {
+      if (KNOWN_GENRES.has(first) && (DESCRIPTOR_HINTS[last] || NON_ARTIST_TERMS.has(last) || LANGUAGE_HINTS[last] || COUNTRY_HINTS[last])) {
         return { kind: 'compound', genre: first, descriptor: last };
       }
     }
@@ -704,19 +704,43 @@
     if (locationTerms.length) {
       await Promise.all(locationTerms.map(async term => {
         const hints = unique((LANGUAGE_HINTS[term] || []).concat(COUNTRY_HINTS[term] || []));
-        const queries = hints.length ? hints.slice(0, 4) : [term + ' music', term + ' pop'];
-        // Also combine with active genres/descriptors for better targeting (e.g. French + pop)
-        const styleContext = seedGenres.slice(0, 2).concat(activeNorm.filter(d => KNOWN_GENRES.has(d)).slice(0, 1));
-        styleContext.forEach(style => {
-          queries.push(term + ' ' + style);
-          queries.push(style + ' ' + term);
-        });
-        await Promise.all(unique(queries).slice(0, 6).map(async q => {
-          const tracks = await deezerSearchTracks(q, 8);
+        const styleContext = unique(
+          seedGenres.slice(0, 3).concat(activeNorm.filter(d => KNOWN_GENRES.has(normalize(d))).slice(0, 2))
+        );
+
+        let queries = [];
+        if (styleContext.length) {
+          // When the user specified genres/styles, combine location with them so
+          // "German folk" means German + folk (not just German).
+          styleContext.forEach(style => {
+            queries.push(term + ' ' + style);
+            queries.push(style + ' ' + term);
+            queries.push(term + ' ' + style + ' music');
+            queries.push(style + ' music ' + term);
+          });
+          // Only keep broad hints that also contain one of the requested styles.
+          const styleMatchedHints = hints.filter(h => styleContext.some(style => normalize(h).includes(normalize(style))));
+          queries = queries.concat(styleMatchedHints.slice(0, 2));
+        } else {
+          // No style constraints: use language/country hints directly.
+          queries = hints.length ? hints.slice(0, 6) : [term + ' music', term + ' pop', term + ' rock'];
+        }
+
+        await Promise.all(unique(queries).slice(0, 8).map(async q => {
+          const tracks = await deezerSearchTracks(q, 10);
           const artistIds = unique(tracks.map(t => t && t.artist && t.artist.id).filter(Boolean));
+          const qNorm = normalize(q);
           await Promise.all(artistIds.map(async id => {
             const full = (await deezerArtist(id)) || { id: id };
-            addCandidate(full, "Matches language/country '" + term + "'", 2.8, 1);
+            addCandidate(full, "Matches language/country '" + term + "'", styleContext.length ? 2.2 : 2.8, 1);
+            // Credit style when this query was explicitly constrained by style.
+            if (styleContext.length) {
+              styleContext.forEach(style => {
+                if (qNorm.includes(normalize(style))) {
+                  addCandidate(full, "Matches genre/style '" + style + "'", 0.8);
+                }
+              });
+            }
           }));
         }));
       }));
@@ -832,14 +856,46 @@
 
     // If a language/country filter is active, prefer results that came from that filter.
     if (locationTerms.length) {
-      const locMatched = Array.from(candidates.values()).filter(entry =>
-        (entry.reasons || []).some(r => /Matches language\/country/i.test(r))
-      );
-      if (locMatched.length >= Math.min(6, limit)) {
-        // Drop unrelated fallback/weak entries when we have enough real location matches.
-        for (const [k, entry] of Array.from(candidates.entries())) {
-          const hasLoc = (entry.reasons || []).some(r => /Matches language\/country/i.test(r));
-          if (!hasLoc) candidates.delete(k);
+      const hasStyleContext = seedGenres.length > 0 || activeNorm.some(d => KNOWN_GENRES.has(normalize(d)));
+      const hasLocReason = (entry) => (entry.reasons || []).some(r => /Matches language\/country/i.test(r));
+      const hasStyleReason = (entry) => (entry.reasons || []).some(r => /Matches genre\/style|Blends genres|Matches genres '/i.test(r));
+      const locMatched = Array.from(candidates.values()).filter(hasLocReason);
+      const bothMatched = locMatched.filter(hasStyleReason);
+      const styleMatched = Array.from(candidates.values()).filter(hasStyleReason);
+
+      if (hasStyleContext) {
+        // Location + style query (e.g. "German folk"): combine both constraints.
+        // Important: do NOT let location override the requested style/genre.
+        candidates.forEach(entry => {
+          const hasLoc = hasLocReason(entry);
+          const hasStyle = hasStyleReason(entry);
+          if (hasLoc && hasStyle) entry.score += 4.0;
+          else if (!hasLoc && hasStyle) entry.score += 0.6; // keep style matches
+          else if (hasLoc && !hasStyle) entry.score -= 2.5;  // demote location-only
+        });
+
+        const pruneTo = (predicate) => {
+          const kept = Array.from(candidates.entries()).filter(([, entry]) => predicate(entry));
+          if (kept.length >= Math.min(4, limit)) {
+            candidates.clear();
+            kept.forEach(([k, v]) => candidates.set(k, v));
+          }
+        };
+
+        if (bothMatched.length >= Math.min(4, limit)) {
+          // Best: keep only matches satisfying both.
+          pruneTo(entry => hasLocReason(entry) && hasStyleReason(entry));
+        } else if (styleMatched.length >= Math.min(4, limit)) {
+          // Preserve requested style; prefer location-matching ones via score.
+          pruneTo(entry => hasStyleReason(entry));
+        } else if (locMatched.length >= Math.min(4, limit)) {
+          // Weak style signal: keep location/style candidates, drop unrelated noise.
+          pruneTo(entry => hasLocReason(entry) || hasStyleReason(entry));
+        }
+      } else {
+        // Location-only query: prefer location matches when available.
+        if (locMatched.length >= Math.min(4, limit)) {
+          candidates.forEach(entry => { if (!hasLocReason(entry)) entry.score -= 2.0; });
         }
       }
     }
@@ -853,6 +909,19 @@
       const blended = ranked.filter(entry => (entry.reasons || []).some(r => /Blends genres|Matches genres '/i.test(r)));
       if (blended.length >= 6) {
         ranked = blended.concat(ranked.filter(entry => blended.indexOf(entry) === -1));
+      }
+    }
+
+    // For location+style queries, prefer results that satisfy both.
+    if (locationTerms.length && (seedGenres.length > 0 || activeNorm.some(d => KNOWN_GENRES.has(d)))) {
+      const both = ranked.filter(entry => {
+        const reasons = entry.reasons || [];
+        const hasLoc = reasons.some(r => /Matches language\/country/i.test(r));
+        const hasStyle = reasons.some(r => /Matches genre\/style|Blends genres|Matches genres '/i.test(r));
+        return hasLoc && hasStyle;
+      });
+      if (both.length >= 4) {
+        ranked = both.concat(ranked.filter(entry => both.indexOf(entry) === -1));
       }
     }
 
