@@ -88,14 +88,14 @@
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 600 600">
       <defs>
         <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stop-color="#E8DDD3"/>
-          <stop offset="100%" stop-color="#D6C9BC"/>
+          <stop offset="0%" stop-color="#2A1142"/>
+          <stop offset="100%" stop-color="#100819"/>
         </linearGradient>
       </defs>
       <rect width="600" height="600" fill="url(#g)"/>
-      <circle cx="300" cy="255" r="92" fill="#C9BBAA" opacity="0.55"/>
-      <circle cx="300" cy="560" r="220" fill="#C9BBAA" opacity="0.35"/>
-      <text x="300" y="290" font-family="Georgia, 'Times New Roman', serif" font-size="160" fill="#7A6D62" text-anchor="middle" dominant-baseline="middle">${initial}</text>
+      <circle cx="300" cy="255" r="92" fill="#C026FF" opacity="0.28"/>
+      <circle cx="300" cy="560" r="220" fill="#C026FF" opacity="0.14"/>
+      <text x="300" y="290" font-family="Georgia, 'Times New Roman', serif" font-size="160" fill="#FFFFFF" text-anchor="middle" dominant-baseline="middle">${initial}</text>
     </svg>`;
     return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
   }
@@ -445,7 +445,7 @@
             </svg>
           </div>
           <h3>Could not fetch recommendations</h3>
-          <p>${escapeHtml(err.message || 'An unexpected error occurred.')}<br><span style="color:#7A7571;">Check your internet connection — artist data is fetched from Deezer and Apple Music directly in the browser.</span></p>
+          <p>${escapeHtml(err.message || 'An unexpected error occurred.')}<br><span style="color:#C6B8D8;">Check your internet connection — artist data is fetched from Deezer and Apple Music directly in the browser.</span></p>
         </div>
       `;
       resultsMeta.innerHTML = '';
