@@ -540,11 +540,9 @@
     bindEvents();
     renderDescriptors();
 
-    // Pre-fill with a friendly default query so the app feels alive on first load
-    queryInput.value = 'Bands similar to Linkin Park, System of a Down, and Deftones';
-
-    // Auto-run the initial search for a nice first impression
-    performSearch();
+    // Keep the search box as a placeholder until the user types or picks an example.
+    // No auto-search on first load.
+    queryInput.value = '';
   }
 
   if (document.readyState === 'loading') {
