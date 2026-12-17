@@ -503,13 +503,15 @@ code {
   color: var(--ink);
 }
 .descriptor-chip.is-active {
-  background: var(--ink);
-  color: #FFFFFF;
-  border-color: var(--ink);
+  background: var(--accent-pale);
+  color: var(--accent);
+  border-color: var(--accent);
+  box-shadow: 0 0 12px rgba(192, 38, 255, 0.25);
 }
 .descriptor-chip.is-active:hover {
-  background: #8A2BE2;
-  border-color: #8A2BE2;
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+  border-color: var(--accent-deep);
 }
 
 .descriptor-input-row {
@@ -964,13 +966,14 @@ code {
   border-color: #6B4A9A;
 }
 .track-play-btn.is-playing {
-  background: var(--ink);
+  background: var(--accent);
   color: #FFFFFF;
-  border-color: var(--ink);
+  border-color: var(--accent);
+  box-shadow: 0 0 14px rgba(192, 38, 255, 0.35);
 }
 .track-play-btn.is-playing:hover {
-  background: #8A2BE2;
-  border-color: #8A2BE2;
+  background: var(--accent-deep);
+  border-color: var(--accent-deep);
 }
 .track-play-btn.is-disabled,
 .track-play-btn:disabled {
