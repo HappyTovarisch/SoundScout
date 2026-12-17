@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SoundScout — Music Discovery Search</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="page-bg">
+    <div class="glow glow-a"></div>
+    <div class="glow glow-b"></div>
+  </div>
+
+  <div class="app">
+    <header class="hero">
+      <p class="eyebrow">
+        <span class="eyebrow-dot"></span>
+        Music discovery, tuned to your taste
+      </p>
+      <h1 class="logo">
+        <span class="logo-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="M20 20l-3.5-3.5"></path>
+            <path d="M8 11a3 3 0 0 1 6 0"></path>
+            <path d="M9.5 14v-2.2"></path>
+            <path d="M12.5 14v-3.5"></path>
+          </svg>
+        </span>
+        Sound<span class="logo-accent">Scout</span>
+      </h1>
+      <p class="tagline">Describe the sound you're after. Get artists that actually fit.</p>
+    </header>
+
+    <main>
+      <section class="search-panel" aria-label="Search">
+        <form id="search-form" class="search-form">
+          <div class="search-bar">
+            <label class="search-input-wrap" for="query">
+              <span class="search-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="11" cy="11" r="7"></circle>
+                  <path d="M20 20l-3.5-3.5"></path>
+                </svg>
+              </span>
+              <input id="query" name="query" type="text" class="search-input"
+                placeholder='Try "Bands similar to Linkin Park, System of a Down, and Deftones"'
+                autocomplete="off" spellcheck="false" />
+            </label>
+            <button type="submit" class="btn-primary" id="search-btn">
+              <span class="btn-label">Find artists</span>
+              <span class="btn-spinner" aria-hidden="true"></span>
+            </button>
+          </div>
+
+          <div class="examples" aria-label="Example searches">
+            <span class="examples-label">Try:</span>
+            <button type="button" class="example-chip" data-query="Bands similar to Linkin Park, System of a Down, and Deftones">Like Linkin Park / SOAD / Deftones</button>
+            <button type="button" class="example-chip" data-query="The Clash but heavier">The Clash but heavier</button>
+            <button type="button" class="example-chip" data-query="Taylor Swift with hip-hop">Taylor Swift with hip-hop</button>
+            <button type="button" class="example-chip" data-query="Sleep Token with a female vocalist">Sleep Token with a female vocalist</button>
+          </div>
+
+          <details class="refine">
+            <summary class="refine-toggle">
+              <span class="refine-toggle-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 6h16M7 12h10M10 18h4"/>
+                </svg>
+              </span>
+              Refine your search
+              <span class="refine-toggle-hint">add specific artists, genres, or descriptors</span>
+            </summary>
+            <div class="refine-body">
+              <div class="field-row">
+                <div class="field">
+                  <label class="field-label" for="artists-input">Artist influences</label>
+                  <p class="field-hint">Comma-separated (e.g. Radiohead, Massive Attack)</p>
+                  <input id="artists-input" type="text" class="field-input" placeholder="Artists you already love" />
+                </div>
+                <div class="field">
+                  <label class="field-label" for="genres-input">Genres / styles</label>
+                  <p class="field-hint">Comma-separated (e.g. shoegaze, alt rock)</p>
+                  <input id="genres-input" type="text" class="field-input" placeholder="Genres or styles" />
+                </div>
+              </div>
+
+              <div class="field">
+                <div class="field-label-row">
+                  <label class="field-label" for="descriptor-input">Mood &amp; sound descriptors</label>
+                  <p class="field-hint">Click to add, or type your own and press Enter</p>
+                </div>
+                <div class="descriptor-palette" id="descriptor-palette" aria-label="Suggested descriptors">
+                  <button type="button" class="descriptor-chip" data-descriptor="heavier">heavier</button>
+                  <button type="button" class="descriptor-chip" data-descriptor="mellow">mellow</button>
+                  <button type="button" class="descriptor-chip" data-descriptor="dreamy">dreamy</button>
+                  <button type="button" class="descriptor-chip" data-descriptor="energetic">energetic</button>
+                  <button type="button" class="descriptor-chip" data-descriptor="dark">dark</button>
+                  <button type="button" class="descriptor-chip" data-descriptor="atmospheric">atmospheric</button>
+                  <button type="button" class="descriptor-chip" data-descriptor="acoustic">acoustic</button>
+                  <button type="button" class="descriptor-chip" data-descriptor="electronic">electronic</button>
+                  <button type="button" class="descriptor-chip" data-descriptor="female vocalist">female vocalist</button>
+                  <button type="button" class="descriptor-chip" data-descriptor="hip-hop">hip-hop</button>
+                  <button type="button" class="descriptor-chip" data-descriptor="jazzy">jazzy</button>
+                  <button type="button" class="descriptor-chip" data-descriptor="psychedelic">psychedelic</button>
+                </div>
+                <div class="descriptor-input-row">
+                  <div class="selected-descriptors" id="selected-descriptors" aria-live="polite">
+                    <!-- selected descriptor tags render here -->
+                  </div>
+                  <input id="descriptor-input" type="text" class="field-input descriptor-text-input" placeholder="Add a descriptor..." />
+                </div>
+              </div>
+            </div>
+          </details>
+        </form>
+      </section>
+
+      <section class="results-section" aria-label="Results">
+        <div class="results-header">
+          <div>
+            <p class="results-eyebrow">Discover</p>
+            <h2 class="results-title" id="results-title">Recommendations</h2>
+            <p class="results-subtitle" id="results-subtitle">Search for artists, genres, or a vibe to get started.</p>
+          </div>
+          <div class="results-meta" id="results-meta"></div>
+        </div>
+
+        <div id="active-filters" class="active-filters" aria-live="polite"></div>
+
+        <div id="status" class="status" role="status" aria-live="polite"></div>
+
+        <div id="results-grid" class="results-grid">
+          <!-- initial empty state -->
+          <div class="empty-state" id="empty-state">
+            <div class="empty-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9 18V5l12-2v13"></path>
+                <circle cx="7" cy="18" r="2"></circle>
+                <circle cx="19" cy="16" r="2"></circle>
+              </svg>
+            </div>
+            <h3>Find your next favorite artist</h3>
+            <p>Enter a few artists you love, a genre, or describe the sound you're looking for. You can also mix in descriptors like <em>"heavier"</em> or <em>"female vocalist"</em> to shape the results.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <p>
+        <span class="footer-brand">SoundScout</span>
+        <span class="footer-sep" aria-hidden="true">·</span>
+        <span>Artist data &amp; previews via <a href="https://www.deezer.com" target="_blank" rel="noopener noreferrer">Deezer</a></span>
+        <span class="footer-sep" aria-hidden="true">·</span>
+        <span>Full tracks on <a href="https://music.youtube.com" target="_blank" rel="noopener noreferrer">YouTube Music</a></span>
+      </p>
+      <p class="footer-note">Previews are 30-second samples provided by Deezer when available. Some artists may not have a preview.</p>
+    </footer>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
