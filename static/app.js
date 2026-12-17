@@ -78,12 +78,8 @@
   }
 
   function proxiedImage(url) {
-    if (!url) return '';
-    // Images are fetched via the local server to avoid hotlink/referrer blocking in browsers.
-    if (/^https?:\/\//i.test(url)) {
-      return '/api/image?url=' + encodeURIComponent(url);
-    }
-    return url;
+    // Apple Music artwork is used for images, which loads directly in the browser.
+    return url && /^https?:\/\//i.test(url) ? url : '';
   }
 
   function placeholderForName(name) {
@@ -410,20 +406,11 @@
     resultsSubtitle.textContent = 'Looking through related artists, styles, and your descriptors...';
     resultsMeta.innerHTML = '';
 
-    const params = new URLSearchParams();
-    if (query) params.set('q', query);
-    if (artists.length) params.set('artists', artists.join(','));
-    if (genres.length) params.set('genres', genres.join(','));
-    if (descriptors.length) params.set('descriptors', descriptors.join(','));
-
     try {
-      const res = await fetch('/api/search?' + params.toString(), {
-        headers: { 'Accept': 'application/json' }
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data && data.error ? data.error : 'Search failed');
+      if (!window.SoundScoutSearch || typeof window.SoundScoutSearch.searchMusic !== 'function') {
+        throw new Error('Search module failed to load. Make sure search.js is included.');
       }
+      const data = await window.SoundScoutSearch.searchMusic(query, artists, genres, descriptors);
 
       renderActiveFilters(data);
       renderResults(data);
@@ -458,7 +445,7 @@
             </svg>
           </div>
           <h3>Could not fetch recommendations</h3>
-          <p>${escapeHtml(err.message || 'An unexpected error occurred.')}<br><span style="color:#7A7571;">Make sure the local server is running and you have an internet connection (artist data is fetched from Deezer).</span></p>
+          <p>${escapeHtml(err.message || 'An unexpected error occurred.')}<br><span style="color:#7A7571;">Check your internet connection — artist data is fetched from Deezer and Apple Music directly in the browser.</span></p>
         </div>
       `;
       resultsMeta.innerHTML = '';

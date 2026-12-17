@@ -248,6 +248,13 @@ def extract_artists_and_genres(query: str):
         tail = re.split(r"\bbut\b|\bwith\b|\bmixed with\b|\bmeets\b", tail, flags=re.I)[0]
         parts = re.split(r"\s*(?:,|;|\band\b|\bplus\b|\+|/|\|)\s*", tail, flags=re.I)
         parts = [p.strip(" .\"'") for p in parts if p.strip(" .\"'")]
+    else:
+        # Descriptions like "The Clash but heavier" / "Taylor Swift with hip-hop":
+        # artist seeds live before the descriptor clause.
+        before_descriptor = re.split(r"\bbut\b|\bwith\b|\bmixed with\b|\bmeets\b", q, flags=re.I)[0].strip()
+        if before_descriptor:
+            parts = re.split(r"\s*(?:,|;|\band\b|\bplus\b|\+|/|\|)\s*", before_descriptor, flags=re.I)
+            parts = [p.strip(" .\"'") for p in parts if p.strip(" .\"'")]
     # Heuristic: keep short-ish tokens as artist/genre candidates
     candidates = []
     for p in parts:
