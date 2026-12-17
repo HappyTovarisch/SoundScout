@@ -241,6 +241,12 @@
     (meta.seedGenres || []).forEach(g => {
       pills.push(`<span class="filter-pill"><span class="filter-pill-label">Genre</span> <strong>${escapeHtml(g)}</strong></span>`);
     });
+    (meta.languages || []).forEach(l => {
+      pills.push(`<span class="filter-pill filter-pill--descriptor"><span class="filter-pill-label">Language</span> <strong>${escapeHtml(l)}</strong></span>`);
+    });
+    (meta.countries || []).forEach(c => {
+      pills.push(`<span class="filter-pill filter-pill--descriptor"><span class="filter-pill-label">Country</span> <strong>${escapeHtml(c)}</strong></span>`);
+    });
     (meta.descriptors || []).forEach(d => {
       pills.push(`<span class="filter-pill filter-pill--descriptor"><span class="filter-pill-label">Vibe</span> <strong>${escapeHtml(d)}</strong></span>`);
     });
@@ -389,9 +395,10 @@
     const query = queryInput.value.trim();
     const artists = splitCommaList(artistsInput.value);
     const genres = splitCommaList(genresInput.value);
+    const languages = splitCommaList(languageInput ? languageInput.value : '');
     const descriptors = [...state.descriptors];
 
-    if (!query && artists.length === 0 && genres.length === 0 && descriptors.length === 0) {
+    if (!query && artists.length === 0 && genres.length === 0 && descriptors.length === 0 && languages.length === 0) {
       setStatus('Enter a query, an artist, a genre, or pick a descriptor to start discovering music.', 'info');
       queryInput.focus();
       return;
@@ -410,7 +417,7 @@
       if (!window.SoundScoutSearch || typeof window.SoundScoutSearch.searchMusic !== 'function') {
         throw new Error('Search module failed to load. Make sure search.js is included.');
       }
-      const data = await window.SoundScoutSearch.searchMusic(query, artists, genres, descriptors);
+      const data = await window.SoundScoutSearch.searchMusic(query, artists, genres, descriptors, 18, languages);
 
       renderActiveFilters(data);
       renderResults(data);
@@ -420,6 +427,8 @@
         resultsTitle.textContent = 'Artists you might like';
         const bits = [];
         if ((data.seedArtists || []).length) bits.push('influences: ' + data.seedArtists.join(', '));
+        if ((data.languages || []).length) bits.push('language: ' + data.languages.join(', '));
+        if ((data.countries || []).length) bits.push('country: ' + data.countries.join(', '));
         if ((data.seedGenres || []).length) bits.push('styles: ' + data.seedGenres.join(', '));
         if ((data.descriptors || []).length) bits.push('descriptors: ' + data.descriptors.join(', '));
         resultsSubtitle.textContent = bits.length

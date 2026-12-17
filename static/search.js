@@ -111,8 +111,62 @@
 
   const KNOWN_GENRES = new Set([
     'rock', 'metal', 'pop', 'hip hop', 'hip-hop', 'rap', 'jazz', 'edm', 'electronic',
-    'punk', 'indie', 'folk', 'country', 'r&b', 'classical',
+    'punk', 'indie', 'folk', 'country', 'r&b', 'classical', 'soul', 'blues', 'reggae',
+    'latin', 'k-pop', 'j-pop', 'afrobeats', 'house', 'techno', 'ambient', 'post-rock',
+    'alternative', 'alternative rock', 'indie pop', 'synthpop', 'new wave',
   ]);
+
+  // Terms that should be treated as vibe/descriptor filters, not as a specific artist name.
+  const NON_ARTIST_TERMS = new Set([
+    'atmospheric', 'atmospheric pop', 'dreamy', 'mellow', 'chill', 'energetic', 'dark',
+    'upbeat', 'sad', 'happy', 'aggressive', 'funky', 'jazzy', 'soulful', 'heavy',
+    'heavier', 'softer', 'ethereal', 'cinematic', 'moody', 'ambient', 'groovy',
+    'lofi', 'lo-fi', 'shoegaze', 'synthwave', 'gritty', 'smooth',
+  ]);
+
+  // Language/country filters. Values provide search hints for discovery.
+  const LANGUAGE_HINTS = {
+    'french': ['french pop', 'chanson francaise', 'french indie', 'french rap', 'stromae'],
+    'francais': ['french pop', 'chanson francaise', 'french indie'],
+    'spanish': ['latin pop', 'spanish pop', 'reggaeton', 'rosalia'],
+    'espanol': ['latin pop', 'spanish pop', 'reggaeton'],
+    'german': ['german pop', 'german rap', 'ndw', 'deutsch pop'],
+    'italian': ['italian pop', 'italian indie', 'maneskin'],
+    'japanese': ['j-pop', 'japanese rock', 'city pop', 'japanese indie'],
+    'korean': ['k-pop', 'korean r&b', 'korean indie'],
+    'portuguese': ['brazilian pop', 'mpb', 'portuguese pop'],
+    'brazilian': ['brazilian pop', 'mpb', 'bossa nova'],
+    'english': ['english pop', 'uk pop', 'british indie'],
+    'russian': ['russian pop', 'russian indie'],
+    'arabic': ['arabic pop', 'arabic indie'],
+    'hindi': ['indian pop', 'bollywood pop', 'hindi indie'],
+  };
+
+  const COUNTRY_HINTS = {
+    'france': ['french pop', 'chanson francaise', 'french indie'],
+    'uk': ['british rock', 'british pop', 'uk indie'],
+    'united kingdom': ['british rock', 'british pop', 'uk indie'],
+    'british': ['british rock', 'british pop', 'uk indie'],
+    'usa': ['american rock', 'american pop', 'us indie'],
+    'american': ['american rock', 'american pop', 'us indie'],
+    'canada': ['canadian indie', 'canadian pop'],
+    'canadian': ['canadian indie', 'canadian pop'],
+    'australia': ['australian indie', 'australian pop'],
+    'australian': ['australian indie', 'australian pop'],
+    'sweden': ['swedish pop', 'swedish indie'],
+    'swedish': ['swedish pop', 'swedish indie'],
+    'japan': ['j-pop', 'japanese rock', 'city pop'],
+    'korea': ['k-pop', 'korean r&b'],
+    'south korea': ['k-pop', 'korean r&b'],
+    'mexico': ['mexican pop', 'latin pop'],
+    'mexican': ['mexican pop', 'latin pop'],
+    'brazil': ['brazilian pop', 'mpb'],
+    'spain': ['spanish pop', 'latin pop'],
+    'germany': ['german pop', 'german indie'],
+    'italy': ['italian pop', 'italian indie'],
+    'ireland': ['irish rock', 'irish folk'],
+    'irish': ['irish rock', 'irish folk'],
+  };
 
   // ---------------------------------------------------------------------------
   // Helpers
@@ -283,11 +337,35 @@
   // Query parsing
   // ---------------------------------------------------------------------------
 
+  function classifyNonArtistTerm(value) {
+    const lc = normalize(value);
+    if (!lc) return null;
+    if (KNOWN_GENRES.has(lc)) return { kind: 'genre', value: lc };
+    if (LANGUAGE_HINTS[lc]) return { kind: 'language', value: lc };
+    if (COUNTRY_HINTS[lc]) return { kind: 'country', value: lc };
+
+    // Multi-word vibe phrase like "Atmospheric Pop": split into descriptor + genre.
+    const words = lc.split(' ').filter(Boolean);
+    if (words.length > 1) {
+      const last = words[words.length - 1];
+      const first = words.slice(0, -1).join(' ');
+      if (KNOWN_GENRES.has(last) && (DESCRIPTOR_HINTS[first] || NON_ARTIST_TERMS.has(first) || LANGUAGE_HINTS[first] || COUNTRY_HINTS[first])) {
+        return { kind: 'compound', genre: last, descriptor: first };
+      }
+      if (KNOWN_GENRES.has(first) && (DESCRIPTOR_HINTS[last] || NON_ARTIST_TERMS.has(last))) {
+        return { kind: 'compound', genre: first, descriptor: last };
+      }
+    }
+
+    if (DESCRIPTOR_HINTS[lc] || NON_ARTIST_TERMS.has(lc)) return { kind: 'descriptor', value: lc };
+    return null;
+  }
+
   async function extractArtistsAndGenres(query) {
     const q = String(query || '').trim();
     const splitParts = text => text
       .split(/\s*(?:,|;|\band\b|\bplus\b|\+|[/|])\s*/i)
-      .map(part => part.replace(/^[ ."']+|[ ."']+$/g, ''))
+      .map(part => part.replace(/^[ .\"']+|[ .\"']+$/g, ''))
       .filter(Boolean);
 
     let parts = splitParts(q);
@@ -315,22 +393,36 @@
     const genres = [];
     for (const candidate of candidates) {
       const lc = normalize(candidate);
-      if (DESCRIPTOR_HINTS[lc] || KNOWN_GENRES.has(lc)) {
-        genres.push(candidate);
+      const classified = classifyNonArtistTerm(lc);
+      if (classified) {
+        if (classified.kind === 'compound') {
+          genres.push(classified.genre);
+          // descriptor part is picked up by extractDescriptors.
+        } else if (classified.kind === 'descriptor') {
+          // Vibe-only term: let descriptor extraction handle it; don't treat as an artist.
+          // (no genre push needed)
+        } else {
+          // language/country: handled by extractFilters; don't treat as an artist.
+        }
         continue;
       }
+
       const matches = await deezerSearchArtist(candidate, 1);
       if (matches.length && normalize(matches[0].name || '') === lc) {
         artists.push(matches[0].name || candidate);
       } else if (matches.length) {
         const name = matches[0].name || candidate;
         const n = normalize(name);
-        if (lc.includes(n) || n.includes(lc) || candidate.split(/\s+/).length <= 4) {
+        // Only accept a fuzzy artist match when the query looks like a real name/seed,
+        // not a vibe phrase. This prevents "Atmospheric Pop" -> "Atmospheric Sounds".
+        const looksLikeVibe = NON_ARTIST_TERMS.has(lc) || DESCRIPTOR_HINTS[lc] || LANGUAGE_HINTS[lc] || COUNTRY_HINTS[lc];
+        if (!looksLikeVibe && (lc.includes(n) || n.includes(lc) || candidate.split(/\s+/).length <= 3)) {
           artists.push(name);
         } else {
           genres.push(candidate);
         }
       } else {
+        // no artist match; treat as genre/style phrase
         genres.push(candidate);
       }
     }
@@ -344,6 +436,13 @@
     for (const key of Object.keys(DESCRIPTOR_HINTS)) {
       const pattern = new RegExp('(?:^|[^a-z])' + escapeRegExp(key) + '(?:$|[^a-z])');
       if (pattern.test(q)) found.push(key);
+    }
+
+    // Also recognize standalone vibe terms that aren't in DESCRIPTOR_HINTS keys.
+    for (const term of NON_ARTIST_TERMS) {
+      if (KNOWN_GENRES.has(term)) continue;
+      const pattern = new RegExp('(?:^|[^a-z])' + escapeRegExp(term) + '(?:$|[^a-z])');
+      if (pattern.test(q)) found.push(term);
     }
 
     const butMatch = String(query || '').match(/\bbut\s+([a-zA-Z\- ]{2,30})/i);
@@ -367,16 +466,45 @@
       'female singer': 'female vocalist',
       'male vocals': 'male vocalist',
       'hip hop': 'hip-hop',
+      'heavy': 'heavier',
     };
 
     const mapped = found.map(d => aliases[d] || d);
-    const final = mapped.filter(d => {
-      const redundant = mapped.some(other =>
+    // Drop language/country names from descriptors; they are handled as filters.
+    const noFilters = mapped.filter(d => !LANGUAGE_HINTS[normalize(d)] && !COUNTRY_HINTS[normalize(d)]);
+    const final = noFilters.filter(d => {
+      const redundant = noFilters.some(other =>
         d !== other && other.length > d.length && (' ' + other + ' ').includes(' ' + d + ' ')
       );
-      return !(redundant && d === 'male vocalist' && mapped.includes('female vocalist'));
+      return !(redundant && d === 'male vocalist' && noFilters.includes('female vocalist'));
     });
     return unique(final);
+  }
+
+  function extractFilters(query, manualLanguages) {
+    const q = normalize(query);
+    const languages = [];
+    const countries = [];
+
+    const scan = (value) => {
+      const lc = normalize(value);
+      if (!lc) return;
+      if (LANGUAGE_HINTS[lc]) languages.push(lc);
+      if (COUNTRY_HINTS[lc]) countries.push(lc);
+      // detect inside longer query text
+      for (const key of Object.keys(LANGUAGE_HINTS)) {
+        const pattern = new RegExp('(?:^|[^a-z])' + escapeRegExp(key) + '(?:$|[^a-z])');
+        if (pattern.test(lc)) languages.push(key);
+      }
+      for (const key of Object.keys(COUNTRY_HINTS)) {
+        const pattern = new RegExp('(?:^|[^a-z])' + escapeRegExp(key) + '(?:$|[^a-z])');
+        if (pattern.test(lc)) countries.push(key);
+      }
+    };
+
+    scan(q);
+    for (const item of (manualLanguages || [])) scan(item);
+    return { languages: unique(languages), countries: unique(countries) };
   }
 
   function descriptorArtistScore(name, descriptors) {
@@ -438,12 +566,18 @@
   // Main search
   // ---------------------------------------------------------------------------
 
-  async function searchMusic(query, manualArtists, manualGenres, manualDescriptors, limit) {
+  async function searchMusic(query, manualArtists, manualGenres, manualDescriptors, limit, manualLanguages) {
     query = String(query || '').trim();
     manualArtists = (manualArtists || []).map(a => String(a).trim()).filter(Boolean);
     manualGenres = (manualGenres || []).map(g => String(g).trim()).filter(Boolean);
     manualDescriptors = (manualDescriptors || []).map(d => String(d).trim()).filter(Boolean);
-    limit = limit || 18;
+    manualLanguages = (manualLanguages || []).map(l => String(l).trim()).filter(Boolean);
+    // Backward compat: older callers passed (query, artists, genres, descriptors, limit)
+    // so manualLanguages may actually be a number.
+    if (typeof limit !== 'number') {
+      if (typeof manualLanguages === 'number') { limit = manualLanguages; manualLanguages = []; }
+      else limit = 18;
+    }
 
     let parsedArtists = [];
     let parsedGenres = [];
@@ -453,8 +587,17 @@
       parsedGenres = parsed[1];
     }
 
+    const filters = extractFilters(query + ' ' + manualGenres.join(' ') + ' ' + manualDescriptors.join(' '), manualLanguages);
+    const activeLanguages = filters.languages;
+    const activeCountries = filters.countries;
+
     const seedArtists = unique(manualArtists.concat(parsedArtists));
-    const seedGenres = unique(manualGenres.concat(parsedGenres));
+    // Remove pure language/country tokens from genres so they don't get treated as artist-name noise;
+    // they are handled via language/country hints.
+    const seedGenres = unique(manualGenres.concat(parsedGenres).filter(g => {
+      const lc = normalize(g);
+      return !LANGUAGE_HINTS[lc] && !COUNTRY_HINTS[lc];
+    }));
     const activeDescriptors = extractDescriptors(query, manualDescriptors);
     const activeNorm = activeDescriptors.map(normalize);
 
@@ -533,9 +676,37 @@
       }));
     }));
 
+    // 2b) Language/country-based search (e.g. "French", "Japanese", "Brazil")
+    const locationTerms = unique(activeLanguages.concat(activeCountries));
+    if (locationTerms.length) {
+      await Promise.all(locationTerms.map(async term => {
+        const hints = unique((LANGUAGE_HINTS[term] || []).concat(COUNTRY_HINTS[term] || []));
+        const queries = hints.length ? hints.slice(0, 4) : [term + ' music', term + ' pop'];
+        // Also combine with active genres/descriptors for better targeting (e.g. French + pop)
+        const styleContext = seedGenres.slice(0, 2).concat(activeNorm.filter(d => KNOWN_GENRES.has(d)).slice(0, 1));
+        styleContext.forEach(style => {
+          queries.push(term + ' ' + style);
+          queries.push(style + ' ' + term);
+        });
+        await Promise.all(unique(queries).slice(0, 6).map(async q => {
+          const tracks = await deezerSearchTracks(q, 8);
+          const artistIds = unique(tracks.map(t => t && t.artist && t.artist.id).filter(Boolean));
+          await Promise.all(artistIds.map(async id => {
+            const full = (await deezerArtist(id)) || { id: id };
+            addCandidate(full, "Matches language/country '" + term + "'", 2.8, 1);
+          }));
+        }));
+      }));
+    }
+
     // 3) Descriptor refinement
     const descriptorHints = unique(activeDescriptors.reduce((acc, d) => {
-      return acc.concat(DESCRIPTOR_HINTS[normalize(d)] || [d]);
+      const n = normalize(d);
+      const hints = DESCRIPTOR_HINTS[n];
+      if (hints) return acc.concat(hints);
+      // For plain vibe words like "atmospheric", use the word itself as a hint.
+      if (NON_ARTIST_TERMS.has(n) || n) return acc.concat([n]);
+      return acc;
     }, []));
 
     if (descriptorHints.length) {
@@ -619,6 +790,20 @@
       }
     }
 
+    // If a language/country filter is active, prefer results that came from that filter.
+    if (locationTerms.length) {
+      const locMatched = Array.from(candidates.values()).filter(entry =>
+        (entry.reasons || []).some(r => /Matches language\/country/i.test(r))
+      );
+      if (locMatched.length >= Math.min(6, limit)) {
+        // Drop unrelated fallback/weak entries when we have enough real location matches.
+        for (const [k, entry] of Array.from(candidates.entries())) {
+          const hasLoc = (entry.reasons || []).some(r => /Matches language\/country/i.test(r));
+          if (!hasLoc) candidates.delete(k);
+        }
+      }
+    }
+
     let ranked = Array.from(candidates.values()).sort((a, b) =>
       (b.score - a.score) || ((b.artist.nb_fan || 0) - (a.artist.nb_fan || 0))
     );
@@ -653,11 +838,14 @@
       seedArtists: resolvedSeeds.length ? resolvedSeeds : seedArtists,
       seedGenres: seedGenres,
       descriptors: activeDescriptors,
+      languages: activeLanguages,
+      countries: activeCountries,
       results: results,
       source: 'Deezer JSONP API + iTunes artwork + local heuristics',
       notes: [
         'Results are based on related-artist graph and style/descriptor search heuristics.',
         "For best results, include a few seed artists and add descriptors like 'heavier', 'dreamy', or 'female vocalist'.",
+        'Language/country filters use search hints and may not be perfect for every artist.',
         'Some descriptors (like vocal gender) are inferred from a curated list and may not be perfect for every artist.',
       ],
     };
