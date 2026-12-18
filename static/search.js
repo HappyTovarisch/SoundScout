@@ -249,7 +249,7 @@
   function deezerSearchArtist(name, limit) {
     limit = limit || 6;
     return cached('artistSearch:' + normalize(name) + ':' + limit, async () => {
-      const data = await deezer('/search/artist', { q: name });
+      const data = await deezer('/search/artist', { q: name, limit: limit });
       return ((data && data.data) || []).slice(0, limit);
     }).then(items => items || []);
   }
@@ -280,7 +280,7 @@
   function deezerSearchTracks(query, limit) {
     limit = limit || 5;
     return cached('trackSearch:' + normalize(query) + ':' + limit, async () => {
-      const data = await deezer('/search', { q: query });
+      const data = await deezer('/search', { q: query, limit: limit });
       return ((data && data.data) || []).slice(0, limit);
     }).then(items => items || []);
   }
@@ -578,7 +578,7 @@
     // so manualLanguages may actually be a number.
     if (typeof limit !== 'number') {
       if (typeof manualLanguages === 'number') { limit = manualLanguages; manualLanguages = []; }
-      else limit = 18;
+      else limit = 36;
     }
 
     let parsedArtists = [];
@@ -640,7 +640,7 @@
       if (resolvedIndex === -1) resolvedSeeds.push(seedName);
       seedNames.add(normalize(seedName));
 
-      const related = await deezerRelated(seed.id, 15);
+      const related = await deezerRelated(seed.id, 20);
       related.forEach(rel => addCandidate(rel, 'Similar to ' + seedName, 2));
 
       for (const key of Object.keys(CURATED)) {
@@ -669,9 +669,10 @@
 
     // 2) Genre/style-based search
     await Promise.all(seedGenres.map(async genre => {
-      const tracks = await deezerSearchTracks(genre, 10);
-      const tracks2 = await deezerSearchTracks(genre + ' music', 8);
-      const artistIds = unique(tracks.concat(tracks2).map(t => t && t.artist && t.artist.id).filter(Boolean));
+      const tracks = await deezerSearchTracks(genre, 18);
+      const tracks2 = await deezerSearchTracks(genre + ' music', 14);
+      const tracks3 = await deezerSearchTracks(genre + ' songs', 12);
+      const artistIds = unique(tracks.concat(tracks2, tracks3).map(t => t && t.artist && t.artist.id).filter(Boolean));
       await Promise.all(artistIds.map(async id => {
         const full = (await deezerArtist(id)) || { id: id };
         addCandidate(full, "Matches genre/style '" + genre + "'", 1.6);
@@ -690,7 +691,7 @@
         seedGenres.join(' fusion'),
       ]);
       await Promise.all(blendQueries.slice(0, 5).map(async q => {
-        const tracks = await deezerSearchTracks(q, 10);
+        const tracks = await deezerSearchTracks(q, 12);
         const artistIds = unique(tracks.map(t => t && t.artist && t.artist.id).filter(Boolean));
         await Promise.all(artistIds.map(async id => {
           const full = (await deezerArtist(id)) || { id: id };
@@ -727,7 +728,7 @@
         }
 
         await Promise.all(unique(queries).slice(0, 8).map(async q => {
-          const tracks = await deezerSearchTracks(q, 10);
+          const tracks = await deezerSearchTracks(q, 12);
           const artistIds = unique(tracks.map(t => t && t.artist && t.artist.id).filter(Boolean));
           const qNorm = normalize(q);
           await Promise.all(artistIds.map(async id => {
@@ -849,7 +850,7 @@
         if (found.length) addCandidate(found[0], 'Curated recommendation', 1);
       }));
       if (!candidates.size) {
-        const chart = await deezerChartArtists(limit);
+        const chart = await deezerChartArtists(Math.max(limit, 36));
         chart.forEach(artist => addCandidate(artist, 'Popular artist (fallback)', 0.5));
       }
     }

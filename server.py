@@ -140,7 +140,7 @@ def http_get_bytes(url: str, timeout: int = 8):
 
 
 def deezer_search_artist(name: str, limit: int = 6):
-    url = "https://api.deezer.com/search/artist?q=" + urllib.parse.quote(name)
+    url = "https://api.deezer.com/search/artist?q=" + urllib.parse.quote(name) + "&limit=" + str(limit)
     try:
         data = http_get_json(url)
     except Exception:
@@ -156,7 +156,7 @@ def deezer_artist(artist_id: int):
         return None
 
 
-def deezer_related(artist_id: int, limit: int = 12):
+def deezer_related(artist_id: int, limit: int = 20):
     try:
         data = http_get_json(f"https://api.deezer.com/artist/{artist_id}/related?limit={limit}")
         return (data.get("data") or [])[:limit]
@@ -174,7 +174,7 @@ def deezer_top_track(artist_id: int):
 
 
 def deezer_search_tracks(query: str, limit: int = 5):
-    url = "https://api.deezer.com/search?q=" + urllib.parse.quote(query)
+    url = "https://api.deezer.com/search?q=" + urllib.parse.quote(query) + "&limit=" + str(limit)
     try:
         data = http_get_json(url)
         return (data.get("data") or [])[:limit]
@@ -416,7 +416,7 @@ def descriptor_artist_score(name: str, descriptors: list[str]):
     return bonus, matched, hard_exclude
 
 
-def search_music(query: str, manual_artists: list[str], manual_genres: list[str], descriptors: list[str], limit: int = 18):
+def search_music(query: str, manual_artists: list[str], manual_genres: list[str], descriptors: list[str], limit: int = 36):
     query = (query or "").strip()
     manual_artists = [a.strip() for a in (manual_artists or []) if str(a).strip()]
     manual_genres = [g.strip() for g in (manual_genres or []) if str(g).strip()]
@@ -472,7 +472,7 @@ def search_music(query: str, manual_artists: list[str], manual_genres: list[str]
         resolved_seeds.append(seed.get("name", name))
         if seed.get("id"):
             seed_ids.add(normalize(seed.get("name", name)))
-            for rel in deezer_related(seed["id"], limit=15):
+            for rel in deezer_related(seed["id"], limit=20):
                 add_candidate(rel, f"Similar to {seed.get('name', name)}", 2.0)
         # also use curated fallbacks
         for k, vals in CURATED.items():
@@ -494,7 +494,7 @@ def search_music(query: str, manual_artists: list[str], manual_genres: list[str]
     # 2) Genre/style-based search
     for genre in seed_genres:
         # use track search to discover artists active in that style
-        tracks = deezer_search_tracks(genre, limit=8)
+        tracks = deezer_search_tracks(genre, limit=18)
         for t in tracks:
             a = t.get("artist") or {}
             if a.get("id"):
@@ -502,7 +502,7 @@ def search_music(query: str, manual_artists: list[str], manual_genres: list[str]
                 full = deezer_artist(a["id"]) or a
                 add_candidate(full, f"Matches genre/style '{genre}'", 1.6)
         # also try 'genre music' query
-        tracks2 = deezer_search_tracks(f"{genre} music", limit=6)
+        tracks2 = deezer_search_tracks(f"{genre} music", limit=14)
         for t in tracks2:
             a = t.get("artist") or {}
             if a.get("id"):
@@ -554,7 +554,7 @@ def search_music(query: str, manual_artists: list[str], manual_genres: list[str]
             queries = ["hip hop pop", "rap pop collaboration"] + queries
 
         for q in queries[:12]:
-            for t in deezer_search_tracks(q, limit=6):
+            for t in deezer_search_tracks(q, limit=12):
                 a = t.get("artist") or {}
                 if not a.get("id"):
                     continue
@@ -586,7 +586,7 @@ def search_music(query: str, manual_artists: list[str], manual_genres: list[str]
                         add_candidate(m[0], "Curated recommendation", 1.0)
         # final fallback: chart artists
         if not candidate_scores:
-            for a in deezer_chart_artists(limit=limit):
+            for a in deezer_chart_artists(limit=max(limit, 36)):
                 add_candidate(a, "Popular artist (fallback)", 0.5)
 
     # Build ranked results

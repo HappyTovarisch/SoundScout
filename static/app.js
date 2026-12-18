@@ -413,7 +413,7 @@
     stopActivePreview();
     setLoading(true);
     setStatus('Searching for artists that match your vibe...', 'loading');
-    renderSkeletons(8);
+    renderSkeletons(12);
     resultsTitle.textContent = 'Finding matches';
     resultsSubtitle.textContent = 'Looking through related artists, styles, and your descriptors...';
     resultsMeta.innerHTML = '';
@@ -422,7 +422,7 @@
       if (!window.SoundScoutSearch || typeof window.SoundScoutSearch.searchMusic !== 'function') {
         throw new Error('Search module failed to load. Make sure search.js is included.');
       }
-      const data = await window.SoundScoutSearch.searchMusic(query, artists, genres, descriptors, 18, languages);
+      const data = await window.SoundScoutSearch.searchMusic(query, artists, genres, descriptors, 36, languages);
 
       renderActiveFilters(data);
       renderResults(data);
