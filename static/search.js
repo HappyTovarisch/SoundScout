@@ -550,7 +550,7 @@
       };
     }
 
-    const ytLink = 'https://music.youtube.com/search?q=' + encodeURIComponent(name + ' top songs');
+    const ytLink = 'https://music.youtube.com/search?q=' + encodeURIComponent(name);
     return {
       id: id,
       name: name,

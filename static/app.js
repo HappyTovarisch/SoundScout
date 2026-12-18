@@ -316,7 +316,7 @@
       const trackTitle = track && track.title ? track.title : null;
       const trackAlbum = track && track.album ? track.album : null;
       const deezerLink = artist.link || '#';
-      const ytLink = artist.youtubeMusicSearch || `https://music.youtube.com/search?q=${encodeURIComponent(name + ' top songs')}`;
+      const ytLink = artist.youtubeMusicSearch || `https://music.youtube.com/search?q=${encodeURIComponent(name)}`;
       const cardId = 'card-' + index + '-' + (artist.id || normalize(name).replace(/[^a-z0-9]+/g, '-'));
 
       const trackBlock = trackTitle ? `

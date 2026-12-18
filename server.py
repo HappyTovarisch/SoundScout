@@ -357,7 +357,7 @@ def build_artist_payload(artist_obj: dict, reason: str, score: float):
             "cover": ((top.get("album") or {}).get("cover_medium")) or ((top.get("album") or {}).get("cover")),
         }
     # Fallback YouTube Music search link (no API key needed)
-    yt_query = urllib.parse.quote(f"{artist_name} top songs")
+    yt_query = urllib.parse.quote(artist_name)
     yt_link = f"https://music.youtube.com/search?q={yt_query}"
     image = (
         itunes_image
